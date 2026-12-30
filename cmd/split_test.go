@@ -1,0 +1,56 @@
+package cmd
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/onozaty/filep/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"golang.org/x/text/encoding/japanese"
+)
+
+func executeSplit(input, output string, flags ...string) error {
+	cmd := newRootCmd()
+	cmd.SetArgs(append([]string{"split", "-i", input, "-o", output}, flags...))
+	return cmd.Execute()
+}
+
+func TestSplitCmd_File(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "ab\ncd")
+	for _, tc := range []struct {
+		flag  string
+		first string
+	}{
+		{"-b", "a"},
+		{"-l", "ab\n"},
+	} {
+		output := filepath.Join(dir, "part"+tc.flag)
+		require.NoError(t, executeSplit(input, output, tc.flag, "1"))
+		assert.Equal(t, tc.first, test.ReadString(t, output+".001"))
+	}
+}
+
+func TestSplitCmd_RecursiveShiftJIS(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateDir(t, dir, "input")
+	sub := test.CreateDir(t, input, "sub")
+	sjis := japanese.ShiftJIS
+	test.CreateFileWriteBytes(t, sub, "data.txt", test.StringToByte(t, "日本語", sjis))
+	output := filepath.Join(dir, "out")
+
+	require.NoError(t, executeSplit(input, output, "-c", "2", "--encoding", "sjis", "--recursive"))
+	assert.Equal(t, test.StringToByte(t, "日本", sjis), test.ReadBytes(t, filepath.Join(output, "sub", "data.txt.001")))
+	assert.Equal(t, test.StringToByte(t, "語", sjis), test.ReadBytes(t, filepath.Join(output, "sub", "data.txt.002")))
+}
+
+func TestSplitCmd_InvalidArguments(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "abc")
+	output := filepath.Join(dir, "part")
+	for _, flags := range [][]string{nil, {"-b", "1", "-c", "2"}, {"-l", "0"}, {"-c", "-1"}, {"-c", "1", "--encoding", "invalid"}} {
+		require.Error(t, executeSplit(input, output, flags...))
+		assert.NoFileExists(t, output+".001")
+	}
+}
