@@ -77,30 +77,46 @@ func validateSplitOutput(input, output string, recursive bool) error {
 		return nil
 	}
 
-	// handleFiles takes a snapshot in each directory. A child output
-	// directory can therefore feed newly written parts back into the walk.
+	// handleFiles reads each directory as it reaches it. Nesting in either
+	// direction can write parts into a directory the walk has yet to visit.
 	if dest == nil {
 		output = filepath.Dir(filepath.Clean(output))
+	} else if inside, err := splitDirectoryContains(dest, input); err != nil {
+		return err
+	} else if inside {
+		return fmt.Errorf("recursive input must not be inside the output directory")
 	}
-	dir, err := filepath.Abs(output)
+	inside, err := splitDirectoryContains(src, output)
 	if err != nil {
 		return err
+	}
+	if inside {
+		return fmt.Errorf("recursive output must not be inside the input directory")
+	}
+	return nil
+}
+
+// splitDirectoryContains includes the directory itself.
+func splitDirectoryContains(ancestor os.FileInfo, path string) (bool, error) {
+	dir, err := filepath.Abs(path)
+	if err != nil {
+		return false, err
 	}
 	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for {
 		info, err := os.Stat(dir)
 		if err != nil {
-			return err
+			return false, err
 		}
-		if os.SameFile(src, info) {
-			return fmt.Errorf("recursive output must not be inside the input directory")
+		if os.SameFile(ancestor, info) {
+			return true, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return nil
+			return false, nil
 		}
 		dir = parent
 	}

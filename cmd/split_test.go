@@ -65,6 +65,35 @@ func TestSplitCmd_RejectsNestedOutput(t *testing.T) {
 	require.NoError(t, validateSplitOutput(input, input, true))
 }
 
+func TestSplitCmd_RejectsRecursiveOutputAboveInput(t *testing.T) {
+	output := t.TempDir()
+	input := test.CreateDir(t, output, "in")
+	early := test.CreateDir(t, test.CreateDir(t, input, "in"), "z")
+	late := test.CreateDir(t, input, "z")
+	test.CreateFileWriteString(t, early, "a", "a")
+	test.CreateFileWriteString(t, late, "b", "b")
+
+	// Otherwise in/in/z/a writes in/z/a.001 before the walk visits in/z.
+	require.Error(t, executeSplit(input, output, "-b", "2", "--recursive"))
+	assert.NoFileExists(t, filepath.Join(late, "a.001"))
+	assert.NoDirExists(t, filepath.Join(output, "z"))
+	require.NoError(t, validateSplitOutput(input, output, false))
+}
+
+func TestSplitCmd_RecursiveSameDirectory(t *testing.T) {
+	input := t.TempDir()
+	sub := test.CreateDir(t, input, "sub")
+	file := test.CreateFileWriteString(t, sub, "data", "abc")
+
+	require.NoError(t, executeSplit(input, input, "-b", "2", "--recursive"))
+	assert.Equal(t, "ab", test.ReadString(t, file+".001"))
+	assert.Equal(t, "c", test.ReadString(t, file+".002"))
+	assert.NoFileExists(t, file+".001.001")
+	require.Error(t, executeSplit(input, input, "-b", "1", "--recursive"))
+	assert.Equal(t, "abc", test.ReadString(t, file))
+	assert.Equal(t, "ab", test.ReadString(t, file+".001"))
+}
+
 func TestSplitCmd_InvalidOutput(t *testing.T) {
 	dir := t.TempDir()
 	file := test.CreateFileWriteString(t, dir, "data", "abcd")

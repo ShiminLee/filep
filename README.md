@@ -253,7 +253,8 @@ incomplete part is removed.
 Byte mode copies the original bytes. Character and line modes use
 [the selected encoding](#encoding). For directory input, the output path is a
 directory and numbering starts at 001 for each input filename. With
-`--recursive`, the output directory must not be a subdirectory of the input.
+`--recursive`, use the same directory for input and output or two separate
+directories where neither is a subdirectory of the other.
 
 ```
 $ filep split -i image.bin -o chunk -b 4096
