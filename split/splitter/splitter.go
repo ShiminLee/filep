@@ -2,6 +2,7 @@ package splitter
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -74,12 +75,9 @@ func (s *Splitter) Split(inputPath, prefix string) error {
 			return err
 		}
 		writeErr := s.writePart(reader, out)
-		closeErr := out.Close()
-		if writeErr != nil {
-			return writeErr
-		}
-		if closeErr != nil {
-			return closeErr
+		if err := errors.Join(writeErr, out.Close()); err != nil {
+			// O_EXCL ensures this part was created by this invocation.
+			return errors.Join(err, os.Remove(name))
 		}
 	}
 }

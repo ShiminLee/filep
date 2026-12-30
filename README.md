@@ -247,11 +247,13 @@ $ filep split -i input.txt -o part -l 100
 
 This writes `part.001`, `part.002`, and so on. The last part can be shorter.
 An empty input produces no parts. If a part already exists, the command stops
-without overwriting it. Parts already written are kept.
+without overwriting it. Completed parts are kept. If a write fails, the
+incomplete part is removed.
 
 Byte mode copies the original bytes. Character and line modes use
 [the selected encoding](#encoding). For directory input, the output path is a
-directory and numbering starts at 001 for each input filename.
+directory and numbering starts at 001 for each input filename. With
+`--recursive`, the output directory must not be a subdirectory of the input.
 
 ```
 $ filep split -i image.bin -o chunk -b 4096

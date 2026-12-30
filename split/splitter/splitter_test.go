@@ -52,3 +52,15 @@ func TestSplit_ExistingPart(t *testing.T) {
 	require.ErrorIs(t, err, os.ErrExist)
 	assert.Equal(t, "keep", test.ReadString(t, existing))
 }
+
+func TestSplit_EncodingError(t *testing.T) {
+	dir := t.TempDir()
+	input := test.CreateFileWriteString(t, dir, "input", "abcd\x81")
+	output := filepath.Join(dir, "part")
+	s, err := NewCharSplitter(4, "sjis")
+	require.NoError(t, err)
+
+	require.Error(t, s.Split(input, output))
+	assert.Equal(t, "abcd", test.ReadString(t, output+".001"))
+	assert.NoFileExists(t, output+".002")
+}

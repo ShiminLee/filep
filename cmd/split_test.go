@@ -54,3 +54,25 @@ func TestSplitCmd_InvalidArguments(t *testing.T) {
 		assert.NoFileExists(t, output+".001")
 	}
 }
+
+func TestSplitCmd_RejectsNestedOutput(t *testing.T) {
+	input := t.TempDir()
+	test.CreateFileWriteString(t, input, "data", "abcd")
+	sub := test.CreateDir(t, input, "sub")
+	require.Error(t, executeSplit(input, sub, "-b", "2", "--recursive"))
+	assert.NoFileExists(t, filepath.Join(sub, "data.001"))
+	require.Error(t, validateSplitOutput(input, filepath.Join(sub, "parts"), true))
+	require.NoError(t, validateSplitOutput(input, input, true))
+}
+
+func TestSplitCmd_InvalidOutput(t *testing.T) {
+	dir := t.TempDir()
+	file := test.CreateFileWriteString(t, dir, "data", "abcd")
+	empty := test.CreateDir(t, dir, "empty")
+	t.Chdir(dir)
+
+	require.Error(t, executeSplit(file, "", "-b", "1"))
+	assert.NoFileExists(t, ".001")
+	require.Error(t, executeSplit(empty, file, "-l", "1"))
+	assert.Equal(t, "abcd", test.ReadString(t, file))
+}
